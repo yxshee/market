@@ -14,7 +14,7 @@
     "@hookform/resolvers": "^3.10.0",
     "@marketplace/shared": "workspace:*",
     "@tanstack/react-query": "^5.108.7",
-    "next": "^15.5.29",
+    "next": "^16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.93.0",
