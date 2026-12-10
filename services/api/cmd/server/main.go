@@ -12,6 +12,9 @@ import (
 
 func main() {
 	cfg := config.Load()
+	if err := cfg.Validate(); err != nil {
+		log.Fatalf("invalid configuration: %v", err)
+	}
 	r, err := router.New(cfg)
 	if err != nil {
 		log.Fatalf("router initialization failed: %v", err)

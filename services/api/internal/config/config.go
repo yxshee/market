@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -90,16 +91,28 @@ func getenvFirstNonEmpty(fallback string, keys ...string) string {
 	return fallback
 }
 
+// isLocalEnvironment reports whether env allows built-in development secrets.
+func isLocalEnvironment(env string) bool {
+	return strings.EqualFold(env, "development") || strings.EqualFold(env, "test")
+}
+
 // Load reads config from env vars with safe defaults for local development.
+// Development secret fallbacks apply only when API_ENV is development or test.
 func Load() Config {
 	environment := getenvOrDefault("API_ENV", "development")
 	enableRateLimitDefault := !strings.EqualFold(environment, "test")
+	localFallback := func(value string) string {
+		if isLocalEnvironment(environment) {
+			return value
+		}
+		return ""
+	}
 
 	return Config{
 		Port:                 getenvFirstNonEmpty("8080", "API_PORT", "PORT"),
 		Environment:          environment,
 		CORSAllowOrigins:     getenvOrDefault("API_CORS_ALLOW_ORIGINS", "http://localhost:3000,http://localhost:3001"),
-		JWTSecret:            getenvOrDefault("API_JWT_SECRET", "local-dev-jwt-secret-change-me"),
+		JWTSecret:            getenvOrDefault("API_JWT_SECRET", localFallback("local-dev-jwt-secret-change-me")),
 		JWTIssuer:            getenvOrDefault("API_JWT_ISSUER", "marketplace-api"),
 		AccessTokenTTL:       getenvDurationSeconds("API_ACCESS_TOKEN_TTL_SECONDS", 900),
 		RefreshTokenTTL:      getenvDurationSeconds("API_REFRESH_TOKEN_TTL_SECONDS", 1209600),
@@ -110,7 +123,7 @@ func Load() Config {
 		DefaultCommission:    int32(getenvIntOrDefault("API_DEFAULT_COMMISSION_BPS", 1000)),
 		StripeMode:           getenvOrDefault("API_STRIPE_MODE", "mock"),
 		StripeSecretKey:      getenvOrDefault("API_STRIPE_SECRET_KEY", ""),
-		StripeWebhookSecret:  getenvOrDefault("API_STRIPE_WEBHOOK_SECRET", "whsec_dev_local"),
+		StripeWebhookSecret:  getenvOrDefault("API_STRIPE_WEBHOOK_SECRET", localFallback("whsec_dev_local")),
 		MaxRequestBodyBytes:  getenvInt64OrDefault("API_MAX_REQUEST_BODY_BYTES", 1<<20),
 		EnableRateLimit:      getenvBoolOrDefault("API_RATE_LIMIT_ENABLED", enableRateLimitDefault),
 		GlobalRateLimitRPS:   getenvIntOrDefault("API_RATE_LIMIT_RPS", 30),
@@ -118,4 +131,22 @@ func Load() Config {
 		AuthRateLimitRPS:     getenvIntOrDefault("API_AUTH_RATE_LIMIT_RPS", 5),
 		AuthRateLimitBurst:   getenvIntOrDefault("API_AUTH_RATE_LIMIT_BURST", 10),
 	}
+}
+
+// Validate fails closed when a non-local environment is missing secrets.
+func (c Config) Validate() error {
+	if isLocalEnvironment(c.Environment) {
+		return nil
+	}
+	var missing []string
+	if strings.TrimSpace(c.JWTSecret) == "" {
+		missing = append(missing, "API_JWT_SECRET")
+	}
+	if strings.TrimSpace(c.StripeWebhookSecret) == "" {
+		missing = append(missing, "API_STRIPE_WEBHOOK_SECRET")
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("%s must be set when API_ENV=%q", strings.Join(missing, ", "), c.Environment)
+	}
+	return nil
 }
