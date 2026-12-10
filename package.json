@@ -15,10 +15,15 @@
     "api:build": "cd services/api && go build ./..."
   },
   "devDependencies": {
-    "prettier": "^3.5.2"
+    "prettier": "^3.10.2"
   },
   "engines": {
     "node": ">=20.0.0",
     "pnpm": ">=9.0.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss": "^8.5.23"
+    }
   }
 }

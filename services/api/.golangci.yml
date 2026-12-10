@@ -1,11 +1,12 @@
+version: "2"
+
 run:
   timeout: 3m
-  go: "1.22"
 
 linters:
+  default: none
   enable:
     - errcheck
-    - gosimple
     - govet
     - ineffassign
     - staticcheck
